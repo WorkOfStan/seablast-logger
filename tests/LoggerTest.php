@@ -208,6 +208,30 @@ class LoggerTest extends TestCase
     /**
      * @return void
      */
+    public function testReverseDnsCanBeDisabled(): void
+    {
+        $baseFile = $this->tmpDir . DIRECTORY_SEPARATOR . 'logger';
+        $logger = new Logger([
+            Logger::CONF_ERROR_LOG_MESSAGE_TYPE => 3,
+            Logger::CONF_LOGGING_FILE => $baseFile,
+            Logger::CONF_LOG_MONTHLY_ROTATION => false,
+            Logger::CONF_LOG_REVERSE_DNS => false,
+        ]);
+        foreach (['192.0.2.1', '2001:db8::1', "192.0.2.1\nforged"] as $address) {
+            $_SERVER['REMOTE_ADDR'] = $address;
+            $logger->info('IP only');
+        }
+
+        $contents = file_get_contents($baseFile . '.log');
+        self::assertIsString($contents);
+        self::assertStringContainsString('[unidentified@192.0.2.1]', $contents);
+        self::assertStringContainsString('[unidentified@2001:db8::1]', $contents);
+        self::assertStringContainsString('[unidentified@192.0.2.1\nforged]', $contents);
+    }
+
+    /**
+     * @return void
+     */
     public function testUnsupportedPsrLevelThrows(): void
     {
         $baseFile = $this->tmpDir . DIRECTORY_SEPARATOR . 'logger';
