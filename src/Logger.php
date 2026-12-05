@@ -24,6 +24,7 @@ class Logger extends AbstractLogger implements LoggerInterface
     public const CONF_LOGGING_LEVEL_PAGE_SPEED = 'logging_level_page_speed';
     public const CONF_LOG_MONTHLY_ROTATION = 'log_monthly_rotation';
     public const CONF_LOG_PROFILING_STEP = 'log_profiling_step';
+    public const CONF_LOG_REVERSE_DNS = 'log_reverse_dns';
     public const CONF_MAIL_FOR_ADMIN_ENABLED = 'mail_for_admin_enabled';
 
     /** @var array<string,int> psr log levels to numbered severity */
@@ -60,6 +61,8 @@ class Logger extends AbstractLogger implements LoggerInterface
     private $logMonthlyRotation = true;
     /** @var bool|float prefix message that took longer than profiling step (float seconds) by SLOWSTEP */
     private $logProfilingStep = false;
+    /** @var bool resolve the remote IP address to a hostname */
+    private $logReverseDns = true;
     /** @var bool|string when string, treated as admin email for level <=1 notifications */
     private $mailForAdminEnabled = false;
     /** @var int */
@@ -127,6 +130,13 @@ class Logger extends AbstractLogger implements LoggerInterface
                 throw new \Psr\Log\InvalidArgumentException('The log_profiling_step MUST be bool or float.');
             }
             $this->logProfilingStep = $v;
+        }
+        if (isset($conf[self::CONF_LOG_REVERSE_DNS])) {
+            $v = $conf[self::CONF_LOG_REVERSE_DNS];
+            if (!is_bool($v)) {
+                throw new \Psr\Log\InvalidArgumentException('The log_reverse_dns MUST be a boolean.');
+            }
+            $this->logReverseDns = $v;
         }
         if (isset($conf[self::CONF_MAIL_FOR_ADMIN_ENABLED])) {
             $v = $conf[self::CONF_MAIL_FOR_ADMIN_ENABLED];
@@ -280,7 +290,7 @@ class Logger extends AbstractLogger implements LoggerInterface
      *
      * Following gets written to log:
      * [Timestamp: d-M-Y H:i:s] [Logging level] [$error_number] [$_SERVER['SCRIPT_FILENAME']]
-     * [username@gethostbyaddr($_SERVER['REMOTE_ADDR'])] [sec since page start] $message
+     * [username@hostname-or-IP] [sec since page start] $message
      *
      * @param mixed $level int|string Error level
      * @param mixed $message Message to be logged; PSR-3 message string or stringable object.
@@ -313,13 +323,8 @@ class Logger extends AbstractLogger implements LoggerInterface
      */
     public function log($level, $message, array $context = []): void
     {
-        //TODO add variable $line - it should always be called as basename(__FILE__)."#".__LINE__ ,
+        //TODO idea: add variable $line - it should always be called as basename(__FILE__)."#".__LINE__ ,
         //so it's clear which line of the source code triggered the call
-        //if (!is_string($message)) {
-        //    $message = 'wrong message type ' . gettype($message) . ': Logger->log(' . print_r($level, true) . ','
-        //        . print_r($message, true) . ')';
-        //    $this->error($message);
-        //}
         $level = $this->normalizeLevel($level);
         $message = $this->normalizeMessage($message);
 
@@ -353,10 +358,13 @@ class Logger extends AbstractLogger implements LoggerInterface
                 ? $this->sanitizeLogText($_SERVER['SCRIPT_FILENAME']) : 'no-script';
             $user = $this->sanitizeLogText($this->user);
             // PHPUnit test (CLI) does not set REMOTE_ADDR
-            // TODO what if gethostbyaddr can't resolve the IP? And wouldn't be faster to just log IP?
-            $resolvedHost = (isset($_SERVER['REMOTE_ADDR']) && is_string($_SERVER['REMOTE_ADDR'])) //
-                ? gethostbyaddr($_SERVER['REMOTE_ADDR']) : '-';
-            $host = is_string($resolvedHost) ? $this->sanitizeLogText($resolvedHost) : '-';
+            $host = '-';
+            if (isset($_SERVER['REMOTE_ADDR']) && is_string($_SERVER['REMOTE_ADDR'])) {
+                $address = $_SERVER['REMOTE_ADDR'];
+                // gethostbyaddr() returns the original IP when a valid address has no resolvable hostname.
+                $remoteHost = $this->logReverseDns ? gethostbyaddr($address) : $address;
+                $host = is_string($remoteHost) ? $this->sanitizeLogText($remoteHost) : '-';
+            }
             // PHPUnit test (CLI) does not set REQUEST_URI
             $requestUri = (isset($_SERVER['REQUEST_URI']) && is_string($_SERVER['REQUEST_URI'])) //
                 ? $this->sanitizeLogText($_SERVER['REQUEST_URI']) : '-';

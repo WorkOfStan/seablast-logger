@@ -59,6 +59,8 @@ $conf = array(
     Logger::CONF_LOG_MONTHLY_ROTATION => true,
     // prefix message that took longer than profiling step (float) sec from the previous one by SLOWSTEP
     Logger::CONF_LOG_PROFILING_STEP => false,
+    // set to false to log the remote IP address without a reverse-DNS lookup
+    Logger::CONF_LOG_REVERSE_DNS => true,
     // set a trusted email address to also mail logged level-1 (alert/critical) messages; false disables mail
     Logger::CONF_MAIL_FOR_ADMIN_ENABLED => false,
 );
@@ -134,7 +136,10 @@ $tracyLogger = new \Tracy\Bridges\Psr\PsrToTracyLoggerAdapter($logger);
 
 ## Log data and security
 
-Each record includes timestamp, severity label, category, script filename, `user@host`, elapsed seconds, request URI, and message. The host is resolved from `REMOTE_ADDR` using reverse DNS; it is diagnostic metadata, not verified identity.
+Each record includes timestamp, severity label, category, script filename, `user@host`, elapsed seconds, request URI, and message. Treat the host field as diagnostic metadata.
+
+By default, the logger looks up the hostname for `REMOTE_ADDR`. If a valid IP cannot be resolved, PHP returns the original IP and the logger records it. A malformed address can trigger a PHP warning and a `false` result, which the logger displays as `-`.
+Set `Logger::CONF_LOG_REVERSE_DNS => false` to skip the lookup and log the address directly. Both modes use `-` when the address is missing or is not a string.
 Request URIs include query strings. Control characters in text fields are escaped to prevent forged lines; this does not redact secrets.
 
 Keep log paths and email recipients under application control. Validate any values coming from environment settings or request input. Store logs outside the public web root, restrict access to authorized operators, and manage retention externally.

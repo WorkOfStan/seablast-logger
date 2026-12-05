@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### `Security` in case of vulnerabilities
 
+## [2.0.8] - 2026-12-05
+
+feat: allow logging the remote IP directly
+
+### Added
+
+- Add `CONF_LOG_REVERSE_DNS` to allow logging the remote IP directly while keeping hostname lookups enabled by default.
+
 ## [2.0.7] - 2026-11-06
 
 chore: Sort PHP class declarations alphabetically
@@ -149,7 +157,8 @@ feat: `Psr\Log\LogLevel` constants accepted as `$level`
 
 feat: A [PSR-3](https://www.php-fig.org/psr/psr-3/) compliant logger with adjustable verbosity. (Based on `Backyard\BackyardError`.)
 
-[Unreleased]: https://github.com/WorkOfStan/seablast-logger/compare/v2.0.7...HEAD
+[Unreleased]: https://github.com/WorkOfStan/seablast-logger/compare/v2.0.8...HEAD
+[2.0.8]: https://github.com/WorkOfStan/seablast-logger/compare/v2.0.7...v2.0.8
 [2.0.7]: https://github.com/WorkOfStan/seablast-logger/compare/v2.0.6...v2.0.7
 [2.0.6]: https://github.com/WorkOfStan/seablast-logger/compare/v2.0.5...v2.0.6
 [2.0.5]: https://github.com/WorkOfStan/seablast-logger/compare/v2.0.4...v2.0.5
